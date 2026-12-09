@@ -1,6 +1,6 @@
 # Agente Financeiro Inteligente
 
-Um assistente financeiro pessoal avançado desenvolvido com Streamlit e API do Groq, capaz de analisar transações financeiras, fornecer recomendações personalizadas de investimento e contextualizar decisões com indicadores econômicos em tempo real.
+Assistente financeiro pessoal desenvolvido com Streamlit e API do Groq. Analisa transações financeiras, sugere produtos de investimento com base no perfil do usuário e exibe indicadores econômicos (Selic e IPCA) em uma interface web interativa.
 
 🔗 **Acesse o app em produção:** [agentefinanceirointeligente.streamlit.app](https://agentefinanceirointeligente.streamlit.app/)
 
@@ -8,32 +8,27 @@ Um assistente financeiro pessoal avançado desenvolvido com Streamlit e API do G
 
 ## Funcionalidades
 
-### Análise Financeira
-- **Análise de transações financeiras** com identificação de padrões de gastos
-- **Recomendações de investimento personalizadas** baseadas no perfil do investidor
-- **Consulta a produtos financeiros** disponíveis no mercado
-- **Upload de arquivos CSV** para análise personalizada
+### Chat com LLM
+- Interface de chat com histórico de conversa na sessão
+- Respostas baseadas em contexto: perfil do investidor, transações e produtos financeiros
+- Integração com a API do Groq (modelo `llama-3.3-70b-versatile`)
+
+### Gestão de Dados (Sidebar)
+- **Perfil do investidor**: formulário com nome, idade, renda, patrimônio, perfil de risco, objetivos e experiência. Também aceita importação via JSON
+- **Transações**: upload de arquivo CSV (colunas: `data`, `valor`, `categoria`, `descricao`) ou cadastro manual. Exibe as transações carregadas
+- **Produtos financeiros**: upload de catálogo via JSON ou cadastro manual de produtos (nome, tipo, risco, rentabilidade, investimento mínimo, liquidez)
+
+### Análise de Gastos
+- Métricas: total de receitas, despesas, saldo e quantidade de transações
+- Gráficos de gastos por categoria (matplotlib)
+- Detalhamento por categoria com percentual do total
+- Identificação de padrões: maior gasto, categoria mais frequente, ticket médio, dias com gastos
+- Comparação de gastos entre períodos (últimos 7 dias vs. anterior)
 
 ### Indicadores Econômicos
-- **Integração com PostgreSQL** para consulta de indicadores do Banco Central
-- **Selic e IPCA em tempo real** para contextualizar recomendações
-- **Análise de impacto** dos indicadores nas decisões financeiras
-- **Fallback automático** com SQLite quando o banco não está disponível
-- **Dados simulados** com valores realistas para demonstração e segurança
-
-### Inteligência Contextual
-- **Recomendações adaptativas** baseadas no cenário macroeconômico
-- **Regras Anti-Alucinação** para garantir que a IA não inverta rentabilidade com capital aportado
-- **Justificativas claras** para cada recomendação
-- **Análise de tendências** com dados históricos
-
-### Interface (UI Premium)
-- **Interface web interativa** com Streamlit modularizada
-- **Design limpo (Clean UI)** sem o uso de emojis poluentes e customizado com tipografia Inter
-- **Painel de indicadores econômicos** na sidebar
-- **Visualização de gráficos** interativos e análises detalhadas
-- **Histórico de conversas** com contexto persistente
-- **Limpeza de histórico** com um clique
+- Consulta a indicadores (Selic e IPCA) em banco PostgreSQL
+- Fallback com valores simulados quando o banco não está disponível
+- Exibição dos indicadores na sidebar
 
 ---
 
@@ -41,8 +36,8 @@ Um assistente financeiro pessoal avançado desenvolvido com Streamlit e API do G
 
 - **Python 3.8+**
 - **Chave de API do Groq** (obrigatória)
-- **PostgreSQL 13+** (opcional - para indicadores econômicos)
-- **Banco de dados criado** para o pipeline ETL (se usar PostgreSQL)
+- **PostgreSQL** (opcional - para consulta de indicadores econômicos)
+- **Tabela `indicadores_economicos`** populada por um pipeline ETL externo (se usar PostgreSQL)
 
 ---
 
@@ -75,12 +70,11 @@ pip install -r requirements.txt
 
 ### 4. Configure as variáveis de ambiente:
 
-Crie um arquivo `.env` na raiz do projeto com as seguintes configurações:
+Crie um arquivo `.env` na raiz do projeto:
 
 ```bash
 # API Groq (obrigatório)
 GROQ_API_KEY=sua_chave_api_aqui
-LLM_MODEL=llama-3.3-70b-versatile
 
 # PostgreSQL (opcional - para indicadores econômicos)
 DB_HOST=localhost
@@ -95,36 +89,19 @@ DB_PASSWORD=sua_senha_aqui
 2. Faça login ou crie uma conta
 3. Vá para API Keys e gere uma nova chave
 
-**Configurando o PostgreSQL (opcional):**
-- Se você já possui o pipeline ETL de indicadores, use as mesmas credenciais
-- Se não tiver, o agente usa automaticamente dados simulados
-
-### 5. Configure os dados de exemplo:
-
-Certifique-se de que os seguintes arquivos existem na pasta `data/`:
-
-```
-data/
-├── transacoes.csv           # Histórico de transações
-├── perfil_investidor.json   # Perfil do investidor
-└── produtos_financeiros.json # Produtos disponíveis
-```
+**Sobre o PostgreSQL (opcional):**
+- Se você possui um pipeline ETL que popula a tabela `indicadores_economicos`, configure as credenciais correspondentes
+- Se não configurar o banco, o app usa valores simulados de Selic (13,75%) e IPCA (0,56%)
 
 ---
 
 ## Executando o Projeto
-
-### Execução padrão:
 
 ```bash
 streamlit run src/app.py
 ```
 
 O aplicativo estará disponível em `http://localhost:8501`
-
-### Sem PostgreSQL (Fallback automático):
-
-O agente funciona perfeitamente sem PostgreSQL, usando dados pré-estabelecidos em SQLite (ex. Selic em 13.75%).
 
 ---
 
@@ -133,46 +110,34 @@ O agente funciona perfeitamente sem PostgreSQL, usando dados pré-estabelecidos 
 ```
 agente_financeiro/
 ├── src/
-│   ├── components/             # Módulos de interface (Clean UI)
-│   │   ├── analise_gastos.py   # Componente de gráficos e métricas
-│   │   ├── perfil_upload.py    # Abas e inputs do perfil
+│   ├── components/             # Componentes da interface Streamlit
+│   │   ├── analise_gastos.py   # Gráficos e métricas de gastos
+│   │   ├── perfil_upload.py    # Formulário e upload do perfil do investidor
 │   │   ├── produtos_upload.py  # Gestão do catálogo de produtos
-│   │   └── transacoes_upload.py# Upload e validação de extrato
+│   │   └── transacoes_upload.py # Upload CSV e cadastro manual de transações
 │   ├── app.py                  # Aplicação principal Streamlit
-│   ├── config.py               # Configurações do projeto
-│   ├── data_loader.py          # Carregamento robusto de dados locais
-│   ├── db_indicadores.py       # Integração com banco de dados
-│   ├── llm_client.py           # Cliente da API Groq com system prompts
-│   └── styles.css              # Customização de design premium
-├── data/
-│   ├── transacoes.csv          # Histórico de transações
-│   ├── perfil_investidor.json  # Perfil do usuário
-│   └── produtos_financeiros.json # Produtos disponíveis
-├── docs/                       # Documentação do projeto
-├── .env                        # Variáveis de ambiente
-├── .gitignore                  # Arquivos ignorados pelo Git
+│   ├── config.py               # Configurações e caminhos de arquivos
+│   ├── data_loader.py          # Carregamento de dados locais (CSV/JSON)
+│   ├── db_indicadores.py       # Consulta a indicadores no PostgreSQL + fallback
+│   ├── llm_client.py           # Cliente da API Groq e construção de contexto
+│   └── styles.css              # Estilos customizados da interface
+├── data/                       # Dados de exemplo (transações, perfil, produtos)
+├── docs/                       # Documentação adicional do projeto
+├── .env                        # Variáveis de ambiente (não versionado)
+├── .gitignore
 ├── requirements.txt            # Dependências Python
-└── README.md                   # Documentação do projeto
+└── README.md
 ```
 
 ---
 
-## Status do Projeto
+## Variáveis de Ambiente
 
-**Este é um projeto em evolução contínua.**
-
-### Funcionalidades Implementadas:
-
-- Interface web modularizada com UI Premium (Streamlit + CSS customizado)
-- Integração com API do Groq e Prompt Design refinado anti-alucinação
-- Análise de dados financeiros e renderização de gráficos
-- Recomendações baseadas em contexto macroeconômico
-- Fallback de banco de dados e validações seguras para CSV
-
-### Melhorias Planejadas:
-
-- Autenticação e login de usuários
-- Banco de dados persistente para salvar o histórico de conversas
-- Integração com APIs bancárias reais (Open Finance)
-- Deploy em produção (Docker, AWS, etc.)
-- Alertas e notificações automáticas
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `GROQ_API_KEY` | Sim | Chave de API do Groq |
+| `DB_HOST` | Não | Host do PostgreSQL (padrão: `localhost`) |
+| `DB_PORT` | Não | Porta do PostgreSQL (padrão: `5432`) |
+| `DB_NAME` | Não | Nome do banco (padrão: `bd_pipeline_etl`) |
+| `DB_USER` | Não | Usuário do banco (padrão: `postgres`) |
+| `DB_PASSWORD` | Não | Senha do banco |
