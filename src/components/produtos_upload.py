@@ -19,6 +19,13 @@ def render_produtos_upload():
     if uploaded_produtos:
         try:
             produtos = json.load(uploaded_produtos)
+            # Normaliza lista para dict indexado por slug do nome
+            if isinstance(produtos, list):
+                produtos = {
+                    (p.get("nome", f"produto_{i}").lower().replace(" ", "_").replace("-", "_"))
+                    if isinstance(p, dict) else f"produto_{i}": p
+                    for i, p in enumerate(produtos)
+                }
             st.session_state.produtos = produtos
             st.success(f"{len(produtos)} produtos carregados!")
             st.rerun()
