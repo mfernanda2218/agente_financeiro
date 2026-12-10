@@ -9,8 +9,17 @@ import logging
 load_dotenv()
 
 # Configuração de logging
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 logger = logging.getLogger(__name__)
+
+_db_instance = None
+
+def get_indicadores_db():
+    """Retorna instância única de IndicadoresDatabase (singleton)."""
+    global _db_instance
+    if _db_instance is None:
+        _db_instance = IndicadoresDatabase()
+    return _db_instance
 
 class IndicadoresDatabase:
     """Classe para consultar indicadores econômicos do PostgreSQL."""

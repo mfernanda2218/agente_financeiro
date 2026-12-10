@@ -1,7 +1,6 @@
 from groq import Groq
 from src import config
 import httpx
-from src.db_indicadores import IndicadoresDatabase
 import logging
 
 logger = logging.getLogger(__name__)
@@ -78,7 +77,7 @@ def build_context(perfil, transacoes_df, produtos):
         
         # Maiores gastos
         if not transacoes_df[transacoes_df["valor"] < 0].empty:
-            top_gastos = transacoes_df[transacoes_df["valor"] < 0].nlargest(3, "valor")
+            top_gastos = transacoes_df[transacoes_df["valor"] < 0].nsmallest(3, "valor")
             contexto.append("\nMaiores Gastos:")
             for _, row in top_gastos.iterrows():
                 contexto.append(f"  • {row['descricao']}: R$ {abs(row['valor']):,.2f}")
@@ -111,8 +110,8 @@ def build_context(perfil, transacoes_df, produtos):
     
     # 4. Indicadores econômicos (se disponíveis)
     try:
-        from src.db_indicadores import IndicadoresDatabase
-        db = IndicadoresDatabase()
+        from src.db_indicadores import get_indicadores_db
+        db = get_indicadores_db()
         indicadores = db.get_todos_indicadores_recentes()
         
         if indicadores and any([indicadores.get('selic'), indicadores.get('ipca')]):

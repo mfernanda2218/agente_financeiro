@@ -29,12 +29,12 @@ def render_indicadores_painel():
     
     # Tenta carregar do banco
     try:
-        from src.db_indicadores import IndicadoresDatabase
-        db = IndicadoresDatabase()
+        from src.db_indicadores import get_indicadores_db
+        db = get_indicadores_db()
         if db.engine:
             indicadores = db.get_todos_indicadores_recentes()
             if indicadores and any([indicadores.get('selic'), indicadores.get('ipca')]):
-                _render_indicadores(indicadores, fonte="Banco Central (API)")
+                _render_indicadores(indicadores, fonte="PostgreSQL (tabela indicadores_economicos)")
                 return
     except Exception as e:
         pass
