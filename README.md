@@ -23,12 +23,15 @@ Assistente financeiro pessoal desenvolvido com Streamlit e API do Groq. Analisa 
 - Gráficos de gastos por categoria (matplotlib)
 - Detalhamento por categoria com percentual do total
 - Identificação de padrões: maior gasto, categoria mais frequente, ticket médio, dias com gastos
-- Comparação de gastos entre períodos (últimos 7 dias vs. anterior)
+- Comparação de gastos entre períodos (últimas 7 transações vs. transações anteriores)
+- Botões para carregar transações/produtos de exemplo
 
 ### Indicadores Econômicos
 - Consulta a indicadores (Selic e IPCA) em banco PostgreSQL
 - Fallback com valores simulados quando o banco não está disponível
-- Exibição dos indicadores na sidebar
+- Exibição dos indicadores na aba "Indicadores" da sidebar
+
+> **Persistência:** perfil, transações e produtos ficam armazenados apenas na sessão do Streamlit (`st.session_state`). Eles não são gravados automaticamente nos arquivos de `data/` — os arquivos existentes servem como exemplos, carregados pelos botões "Carregar exemplo" / "Carregar produtos padrão".
 
 ---
 
@@ -82,6 +85,9 @@ DB_PORT=5432
 DB_NAME=bd_pipeline_etl
 DB_USER=postgres
 DB_PASSWORD=sua_senha_aqui
+
+# Logging (opcional - padrão: INFO)
+LOG_LEVEL=INFO
 ```
 
 **Obtendo a chave da API Groq:**
@@ -114,7 +120,8 @@ agente_financeiro/
 │   │   ├── analise_gastos.py   # Gráficos e métricas de gastos
 │   │   ├── perfil_upload.py    # Formulário e upload do perfil do investidor
 │   │   ├── produtos_upload.py  # Gestão do catálogo de produtos
-│   │   └── transacoes_upload.py # Upload CSV e cadastro manual de transações
+│   │   ├── transacoes_upload.py # Upload CSV e cadastro manual de transações
+│   │   └── __init__.py          # Exporta os componentes da interface
 │   ├── app.py                  # Aplicação principal Streamlit
 │   ├── config.py               # Configurações e caminhos de arquivos
 │   ├── data_loader.py          # Carregamento de dados locais (CSV/JSON)
@@ -141,3 +148,4 @@ agente_financeiro/
 | `DB_NAME` | Não | Nome do banco (padrão: `bd_pipeline_etl`) |
 | `DB_USER` | Não | Usuário do banco (padrão: `postgres`) |
 | `DB_PASSWORD` | Não | Senha do banco |
+| `LOG_LEVEL` | Não | Nível de logging (padrão: `INFO`) |
