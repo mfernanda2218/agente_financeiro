@@ -15,7 +15,7 @@ Assistente financeiro pessoal desenvolvido com Streamlit e API do Groq. Analisa 
 
 ### Gestão de Dados (Sidebar)
 - **Perfil do investidor**: formulário com nome, idade, renda, patrimônio, perfil de risco, objetivos e experiência. Também aceita importação via JSON
-- **Transações**: upload de arquivo CSV (colunas: `data`, `valor`, `categoria`, `descricao`) ou cadastro manual. Exibe as transações carregadas
+- **Transações**: upload de arquivo CSV (colunas: `data`, `valor`, `categoria`, `descricao` — valores negativos = despesas, positivos = receitas) ou cadastro manual com tipo Despesa/Receita. Exibe as transações carregadas
 - **Produtos financeiros**: upload de catálogo via JSON ou cadastro manual de produtos (nome, tipo, risco, rentabilidade, investimento mínimo, liquidez)
 
 ### Análise de Gastos
@@ -25,6 +25,7 @@ Assistente financeiro pessoal desenvolvido com Streamlit e API do Groq. Analisa 
 - Identificação de padrões: maior gasto, categoria mais frequente, ticket médio, dias com gastos
 - Comparação de gastos entre períodos (últimas 7 transações vs. transações anteriores)
 - Botões para carregar transações/produtos de exemplo
+- Tolerância a dados inválidos: datas e valores inválidos são ignorados com aviso, sem quebrar a interface
 
 ### Indicadores Econômicos
 - Consulta a indicadores (Selic e IPCA) em banco PostgreSQL
@@ -108,6 +109,18 @@ streamlit run src/app.py
 ```
 
 O aplicativo estará disponível em `http://localhost:8501`
+
+---
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest tests/ -q
+```
+
+Os testes cobrem o carregamento dos dados de exemplo, a montagem do contexto
+enviado ao LLM e o fallback de indicadores econômicos.
 
 ---
 

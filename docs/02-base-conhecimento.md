@@ -2,6 +2,8 @@
 
 O agente utiliza quatro fontes de dados:
 
+> **Observação:** os arquivos em `data/` servem como exemplos. Na aplicação, os dados são mantidos em `st.session_state` (preenchidos via formulários ou uploads) e não são gravados automaticamente nesses arquivos.
+
 ## Transações
 
 Arquivo: transacoes.csv
@@ -54,11 +56,18 @@ Utilizado para:
 
 ---
 
-## Histórico de Atendimento
+## Indicadores Econômicos
 
-Arquivo: historico_atendimento.csv
+Fonte: tabela `indicadores_economicos` no PostgreSQL (preenchida por um pipeline ETL externo).
 
 Contém:
 
-- perguntas anteriores
-- respostas dadas
+- Selic (meta anual)
+- IPCA (mensal)
+
+Utilizado para:
+
+- contextualizar recomendações de investimento
+- exibição no painel "Indicadores" da sidebar
+
+Se o banco estiver indisponível, o app usa valores estimados (Selic 13,75%, IPCA 0,56%).

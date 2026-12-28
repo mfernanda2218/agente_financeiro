@@ -3,7 +3,7 @@
 ## Caso de Uso
 
 O agente atua como um consultor financeiro digital que analisa
-transações, histórico de atendimento e perfil do investidor para:
+transações, indicadores econômicos e perfil do investidor para:
 
 - identificar padrões de gasto
 - sugerir melhorias no controle financeiro
@@ -43,7 +43,7 @@ Dados utilizados:
 - histórico de transações
 - perfil do investidor
 - produtos financeiros
-- histórico de atendimento
+- indicadores econômicos (Selic e IPCA)
 
 ---
 
