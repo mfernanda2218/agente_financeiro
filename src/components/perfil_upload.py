@@ -1,4 +1,3 @@
-# NOVO: src/components/perfil_upload.py
 import streamlit as st
 import json
 
@@ -54,6 +53,8 @@ def render_perfil_form():
             if uploaded_json:
                 try:
                     perfil = json.load(uploaded_json)
+                    if not isinstance(perfil, dict):
+                        raise ValueError("O JSON deve ser um objeto com os dados do perfil")
                     st.session_state.perfil = perfil
                     st.success("Perfil importado com sucesso!")
                     st.rerun()

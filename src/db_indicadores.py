@@ -1,5 +1,6 @@
 import pandas as pd
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
@@ -32,10 +33,14 @@ class IndicadoresDatabase:
         self.db_user = os.getenv('DB_USER', 'postgres')
         self.db_password = os.getenv('DB_PASSWORD', '')
         
-        # String de conexão
-        self.connection_string = (
-            f'postgresql://{self.db_user}:{self.db_password}@'
-            f'{self.db_host}:{self.db_port}/{self.db_name}'
+        # String de conexão (URL.create escapa credenciais com caracteres especiais)
+        self.connection_string = URL.create(
+            drivername="postgresql",
+            username=self.db_user,
+            password=self.db_password or None,
+            host=self.db_host,
+            port=int(self.db_port),
+            database=self.db_name,
         )
         
         self.engine = None
@@ -44,7 +49,11 @@ class IndicadoresDatabase:
     def _connect(self):
         """Estabelece conexão com o banco."""
         try:
-            self.engine = create_engine(self.connection_string)
+            self.engine = create_engine(
+                self.connection_string,
+                connect_args={"connect_timeout": 5},
+                pool_pre_ping=True,
+            )
             logger.info("Conexão com banco de dados estabelecida.")
         except Exception as e:
             logger.error(f"Erro ao conectar ao banco: {e}")

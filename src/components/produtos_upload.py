@@ -1,4 +1,3 @@
-# NOVO: src/components/produtos_upload.py
 import streamlit as st
 import json
 import pandas as pd
@@ -19,6 +18,8 @@ def render_produtos_upload():
     if uploaded_produtos:
         try:
             produtos = json.load(uploaded_produtos)
+            if not isinstance(produtos, (dict, list)):
+                raise ValueError("O JSON deve ser um objeto ou uma lista de produtos")
             # Normaliza lista para dict indexado por slug do nome
             if isinstance(produtos, list):
                 produtos = {
@@ -87,7 +88,7 @@ def render_produtos_upload():
         
         if produtos_list:
             df_produtos = pd.DataFrame(produtos_list)
-            st.dataframe(df_produtos, use_container_width=True)
+            st.dataframe(df_produtos, width="stretch")
         
         if st.button("Limpar produtos"):
             st.session_state.produtos = {}

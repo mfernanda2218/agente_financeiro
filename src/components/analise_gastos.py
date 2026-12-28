@@ -16,9 +16,17 @@ def render_analise_gastos(df):
     # Faz uma cópia para não modificar o DataFrame original
     df = df.copy()
     
-    # Converte data
+    # Garante tipos numéricos/de data válidos
+    df["valor"] = pd.to_numeric(df["valor"], errors="coerce")
+    df = df.dropna(subset=["valor"])
+    if "categoria" not in df.columns:
+        df["categoria"] = "outros"
     if "data" in df.columns:
-        df["data"] = pd.to_datetime(df["data"])
+        df["data"] = pd.to_datetime(df["data"], errors="coerce")
+        df = df.dropna(subset=["data"])
+    if df.empty:
+        st.warning("Nenhuma transação válida encontrada após a limpeza dos dados.")
+        return
     
     # Métricas principais
     total_gastos = df[df["valor"] < 0]["valor"].sum()
@@ -31,8 +39,8 @@ def render_analise_gastos(df):
     with col2:
         st.metric("Total Gastos", f"R$ {total_gastos:,.2f}")
     with col3:
-        st.metric("Saldo", f"R$ {saldo:,.2f}", 
-                  delta=f"{saldo:,.2f}" if saldo != 0 else None)
+        st.metric("Saldo", f"R$ {saldo:,.2f}",
+                  delta_color="normal" if saldo >= 0 else "inverse")
     with col4:
         st.metric("Qtd. Transações", len(df))
     
@@ -65,12 +73,14 @@ def render_analise_gastos(df):
         df_categoria = gastos_categoria.reset_index().rename(
             columns={"categoria": "Categoria", "valor": "Total Gasto (R$)"}
         )
-        df_categoria["% do Total"] = (df_categoria["Total Gasto (R$)"] / abs(total_gastos) * 100).round(1).astype(str) + "%"
+        df_categoria["% do Total"] = (
+            df_categoria["Total Gasto (R$)"] / abs(total_gastos) * 100
+        ).round(1).astype(str) + "%" if abs(total_gastos) > 0 else "0%"
         df_categoria = df_categoria.sort_values("Total Gasto (R$)", ascending=False)
         
         st.dataframe(
             df_categoria,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     
@@ -81,7 +91,7 @@ def render_analise_gastos(df):
         df_receitas = receitas_categoria.reset_index().rename(
             columns={"categoria": "Categoria", "valor": "Total Receita (R$)"}
         )
-        st.dataframe(df_receitas, use_container_width=True, hide_index=True)
+        st.dataframe(df_receitas, width="stretch", hide_index=True)
     
     # Padrões identificados
     st.subheader("Padrões Identificados")
@@ -178,7 +188,8 @@ def render_analise_gastos(df):
     
     if not df.empty:
         resumo = []
-        resumo.append(f"Período analisado: {df['data'].min().strftime('%d/%m/%Y')} a {df['data'].max().strftime('%d/%m/%Y')}")
+        if "data" in df.columns:
+            resumo.append(f"Período analisado: {df['data'].min().strftime('%d/%m/%Y')} a {df['data'].max().strftime('%d/%m/%Y')}")
         resumo.append(f"Total de receitas: R$ {total_ganhos:,.2f}")
         resumo.append(f"Total de despesas: R$ {abs(total_gastos):,.2f}")
         
