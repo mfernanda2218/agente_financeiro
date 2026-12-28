@@ -1,7 +1,8 @@
 from groq import Groq
 from src import config
-import httpx
+import pandas as pd
 import logging
+from functools import lru_cache
 
 logger = logging.getLogger(__name__)
 
@@ -57,30 +58,37 @@ def build_context(perfil, transacoes_df, produtos):
         contexto.append("")
     
     # 2. Análise de transações
+    df = None
     if transacoes_df is not None and not transacoes_df.empty:
+        # Normaliza para evitar falhas com dtype object/mistos
+        df = transacoes_df.copy()
+        df["valor"] = pd.to_numeric(df["valor"], errors="coerce")
+        df = df.dropna(subset=["valor"])
+    
+    if df is not None and not df.empty:
         contexto.append("=== RESUMO FINANCEIRO ===")
         
-        total_gastos = transacoes_df[transacoes_df["valor"] < 0]["valor"].sum()
-        total_ganhos = transacoes_df[transacoes_df["valor"] > 0]["valor"].sum()
+        total_gastos = df[df["valor"] < 0]["valor"].sum()
+        total_ganhos = df[df["valor"] > 0]["valor"].sum()
         
         contexto.append(f"Total de Receitas: R$ {abs(total_ganhos):,.2f}")
         contexto.append(f"Total de Despesas: R$ {abs(total_gastos):,.2f}")
         contexto.append(f"Saldo no Período: R$ {total_ganhos + total_gastos:,.2f}")
-        contexto.append(f"Nº de Transações: {len(transacoes_df)}")
+        contexto.append(f"Nº de Transações: {len(df)}")
         
         # Gastos por categoria
-        if not transacoes_df[transacoes_df["valor"] < 0].empty:
-            gastos_categoria = transacoes_df[transacoes_df["valor"] < 0].groupby("categoria")["valor"].sum().abs()
+        if not df[df["valor"] < 0].empty:
+            gastos_categoria = df[df["valor"] < 0].groupby("categoria")["valor"].sum().abs()
             contexto.append("\nGastos por Categoria:")
             for cat, val in gastos_categoria.items():
                 contexto.append(f"  • {cat}: R$ {val:,.2f}")
         
         # Maiores gastos
-        if not transacoes_df[transacoes_df["valor"] < 0].empty:
-            top_gastos = transacoes_df[transacoes_df["valor"] < 0].nsmallest(3, "valor")
+        if not df[df["valor"] < 0].empty:
+            top_gastos = df[df["valor"] < 0].nsmallest(3, "valor")
             contexto.append("\nMaiores Gastos:")
             for _, row in top_gastos.iterrows():
-                contexto.append(f"  • {row['descricao']}: R$ {abs(row['valor']):,.2f}")
+                contexto.append(f"  • {row.get('descricao', 'Sem descrição')}: R$ {abs(row['valor']):,.2f}")
         
         contexto.append("")
     
@@ -108,83 +116,72 @@ def build_context(perfil, transacoes_df, produtos):
                     )
         contexto.append("")
     
-    # 4. Indicadores econômicos (se disponíveis)
+    # 4. Indicadores econômicos (banco; fallback para estimativas se indisponível)
+    indicadores = None
+    fonte_indicadores = "banco de dados"
     try:
         from src.db_indicadores import get_indicadores_db
         db = get_indicadores_db()
         indicadores = db.get_todos_indicadores_recentes()
-        
-        if indicadores and any([indicadores.get('selic'), indicadores.get('ipca')]):
-            contexto.append("=== INDICADORES ECONÔMICOS ===")
-            if indicadores.get('selic') is not None:
-                contexto.append(f"Selic: {indicadores['selic']:.2f}% ao ano")
-            if indicadores.get('ipca') is not None:
-                contexto.append(f"IPCA: {indicadores['ipca']:.2f}% mensal")
-            contexto.append(f"Data: {indicadores.get('data_consulta', 'N/A')}")
-            contexto.append("")
-    except Exception:
-        pass
+        if not indicadores or not any([indicadores.get('selic'), indicadores.get('ipca')]):
+            indicadores = None
+    except Exception as e:
+        logger.warning(f"Falha ao consultar indicadores no banco: {e}")
+        indicadores = None
+
+    if indicadores is None:
+        try:
+            from src.db_indicadores import get_indicadores_fallback
+            indicadores = get_indicadores_fallback()
+            fonte_indicadores = "estimativa"
+        except Exception:
+            indicadores = None
+
+    if indicadores and any([indicadores.get('selic'), indicadores.get('ipca')]):
+        contexto.append("=== INDICADORES ECONÔMICOS ===")
+        if indicadores.get('selic') is not None:
+            contexto.append(f"Selic: {indicadores['selic']:.2f}% ao ano")
+        if indicadores.get('ipca') is not None:
+            contexto.append(f"IPCA: {indicadores['ipca']:.2f}% mensal")
+        contexto.append(f"Fonte: {fonte_indicadores} | Data da consulta: {indicadores.get('data_consulta', 'N/A')}")
+        contexto.append("")
     
     return "\n".join(contexto)
     
+@lru_cache(maxsize=1)
 def create_groq_client():
-    """Cria um cliente Groq com compatibilidade entre versões."""
+    """Cria e reutiliza o cliente Groq."""
     if not config.GROQ_API_KEY:
         raise ValueError("GROQ_API_KEY não configurada.")
-    
-    try:
-        # Tentativa 1: Cliente padrão
-        client = Groq(api_key=config.GROQ_API_KEY)
-        return client
-    except TypeError as e:
-        if "proxies" in str(e):
-            try:
-                # Tentativa 2: Criar cliente com timeout personalizado
-                client = Groq(
-                    api_key=config.GROQ_API_KEY,
-                    timeout=60.0,
-                    max_retries=2
-                )
-                return client
-            except:
-                try:
-                    # Tentativa 3: Usar httpx client personalizado
-                    http_client = httpx.Client(
-                        timeout=httpx.Timeout(60.0),
-                        follow_redirects=True
-                    )
-                    client = Groq(
-                        api_key=config.GROQ_API_KEY,
-                        http_client=http_client
-                    )
-                    return client
-                except Exception as e2:
-                    raise Exception(f"Falha ao criar cliente Groq: {str(e2)}")
-        else:
-            raise e
+    return Groq(api_key=config.GROQ_API_KEY)
 
-def chat_completion(messages, context_str=None):
-    """
-    Envia o histórico de mensagens para a API do Groq.
-    Injeta o contexto na mensagem do sistema caso context_str seja fornecido.
-    """
-    try:
-        client = create_groq_client()
-    except Exception as e:
-        raise Exception(f"Erro ao inicializar cliente Groq: {str(e)}")
-    
-    # Preparar a mensagem do sistema com ou sem contexto
+def _build_api_messages(messages, context_str=None):
+    """Monta a lista de mensagens para a API, injetando system prompt + contexto."""
     system_content = get_system_prompt()
     if context_str:
         system_content += f"\n\nBaseie-se nestes dados para suas respostas:\n{context_str}"
-        
+
     api_messages = [{"role": "system", "content": system_content}]
-    
-    # Adicionar as mensagens do usuário e do assistente (histórico)
     for msg in messages:
         if msg["role"] in ["user", "assistant"]:
             api_messages.append({"role": msg["role"], "content": msg["content"]})
-    
+    return api_messages
+
+
+def _get_client():
+    try:
+        return create_groq_client()
+    except Exception as e:
+        raise Exception(f"Erro ao inicializar cliente Groq: {str(e)}")
+
+
+def chat_completion(messages, context_str=None):
+    """
+    Envia o histórico de mensagens para a API do Groq (resposta completa).
+    """
+    client = _get_client()
+    api_messages = _build_api_messages(messages, context_str)
+
     try:
         response = client.chat.completions.create(
             model=config.LLM_MODEL,
@@ -193,5 +190,29 @@ def chat_completion(messages, context_str=None):
             max_tokens=1024
         )
         return response.choices[0].message.content
+    except Exception as e:
+        raise Exception(f"Erro na comunicação com a API Groq: {str(e)}")
+
+
+def chat_completion_stream(messages, context_str=None):
+    """
+    Versão streaming de chat_completion. Retorna um gerador que emite
+    os fragmentos de texto da resposta conforme chegam da API.
+    """
+    client = _get_client()
+    api_messages = _build_api_messages(messages, context_str)
+
+    try:
+        stream = client.chat.completions.create(
+            model=config.LLM_MODEL,
+            messages=api_messages,
+            temperature=0.7,
+            max_tokens=1024,
+            stream=True
+        )
+        for chunk in stream:
+            delta = chunk.choices[0].delta.content
+            if delta:
+                yield delta
     except Exception as e:
         raise Exception(f"Erro na comunicação com a API Groq: {str(e)}")
